@@ -3,6 +3,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "new-leaf-nutrition",
   "compatibility_date": "2026-12-01",
+  // Serve the live site at <name>.<subdomain>.workers.dev and give each preview branch its own URL.
+  "workers_dev": true,
+  "preview_urls": true,
   "assets": {
     "directory": "./dist",
     // Send every unknown URL to index.html so /tools/... links work on refresh.
