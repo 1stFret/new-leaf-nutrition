@@ -7,5 +7,8 @@
     "directory": "./dist",
     // Send every unknown URL to index.html so /tools/... links work on refresh.
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Required by `npx wrangler preview` (Cloudflare preview branches). Empty is fine:
+  // assets and compatibility settings above are shared with previews.
+  "previews": {}
 }
