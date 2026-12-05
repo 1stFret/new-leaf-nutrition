@@ -1,0 +1,86 @@
+@import 'tailwindcss';
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';
+@import '@fontsource-variable/fraunces';
+
+@theme {
+  --font-sans: 'Atkinson Hyperlegible', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, serif;
+
+  /* Biophilic palette */
+  --color-cream: #f7f3ea;
+  --color-paper: #fffdf8;
+  --color-ink: #2e3836; /* dark slate — never pure black */
+  --color-ink-soft: #55615e;
+  --color-ink-faint: #7c8784;
+
+  --color-sage-50: #f1f5ef;
+  --color-sage-100: #e3ebdf;
+  --color-sage-200: #c9d9c2;
+  --color-sage-300: #a8c29d;
+  --color-sage-400: #86a877;
+  --color-sage-500: #6a8f5c;
+  --color-sage-600: #557548;
+  --color-sage-700: #435d3a;
+  --color-sage-800: #344830;
+
+  --color-wood-100: #efe4d6;
+  --color-wood-200: #dcc6aa;
+  --color-wood-400: #a98260;
+  --color-wood-500: #8f6a4b;
+  --color-wood-600: #75563c;
+  --color-wood-700: #5c432f;
+
+  --color-amber-soft: #fbf1dc;
+  --color-amber-ink: #7a5414;
+  --color-rose-soft: #f9e6e1;
+  --color-rose-ink: #8a3b2b;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--color-cream);
+  }
+  body {
+    @apply bg-cream text-ink font-sans antialiased;
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  h1, h2, h3 {
+    @apply font-display text-ink;
+    font-optical-sizing: auto;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-sage-400);
+    outline-offset: 2px;
+  }
+  /* Hide native number spinners — we provide large +/- steppers instead. */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
