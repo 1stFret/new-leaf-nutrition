@@ -8,6 +8,7 @@ import {
   calcRefeeding,
   calcThickener,
   calcTitration,
+  calcTitrationFromTotal,
   calcTubeFeed,
   type IntakeInput,
   type RefeedingInput,
@@ -443,5 +444,81 @@ describe('calcThickener', () => {
   it('never returns zero units for a tiny serving', () => {
     const v = ok(calcThickener({ product: pump, level: 2, servingMl: 30, servingsPerDay: 1 }))
     expect(v.unitsPerServing).toBe(1)
+  })
+})
+
+// ---------------------------------------------------------------------------
+describe('calcTitrationFromTotal', () => {
+  const base = { targetVolumeMl: 1040, infusionHours: 24, stepMlHr: 10, stepIntervalHours: 4, capMlHr: null, roundingMlHr: 1 }
+
+  it('no cap: start = average − half the climb (worked example)', () => {
+    const v = ok(calcTitrationFromTotal(base))
+    expect(v.averageRateMlHr).toBe(43.3)
+    expect(v.exactStartMlHr).toBe(18.3)
+    expect(v.startRateMlHr).toBe(18)
+    expect(v.schedule.map((s) => s.rateMlHr)).toEqual([18, 28, 38, 48, 58, 68])
+    expect(v.endRateMlHr).toBe(68)
+    expect(v.actualVolumeMl).toBe(1032)
+    expect(v.differenceMl).toBe(-8)
+    expect(v.alternative).toEqual({ startRateMlHr: 19, volumeMl: 1056 })
+  })
+
+  it('5 mL/hr rounding picks the closer of 15 and 20', () => {
+    const v = ok(calcTitrationFromTotal({ ...base, roundingMlHr: 5 }))
+    // start 15 → 960 mL (−80); start 20 → 1080 mL (+40)
+    expect(v.startRateMlHr).toBe(20)
+    expect(v.actualVolumeMl).toBe(1080)
+    expect(v.endRateMlHr).toBe(70)
+    expect(v.alternative).toEqual({ startRateMlHr: 15, volumeMl: 960 })
+  })
+
+  it('with a 60 mL/hr cap it recovers the original 20 → 60 schedule exactly', () => {
+    const v = ok(calcTitrationFromTotal({ ...base, capMlHr: 60, roundingMlHr: 5 }))
+    expect(v.exactStartMlHr).toBe(20)
+    expect(v.startRateMlHr).toBe(20)
+    expect(v.schedule.map((s) => s.rateMlHr)).toEqual([20, 30, 40, 50, 60])
+    expect(v.schedule[4]!.hoursOnDay1).toBe(8) // holds at cap for the last 8 h
+    expect(v.actualVolumeMl).toBe(1040)
+    expect(v.differenceMl).toBe(0)
+    expect(v.capReached).toBe(true)
+    expect(v.hourOfLastIncrease).toBe(16)
+  })
+
+  it('matches the forward calculator (round trip)', () => {
+    const fwd = ok(calcTitration({ startRateMlHr: 25, goalRateMlHr: 65, stepMlHr: 10, stepIntervalHours: 3, infusionHours: 20 }))
+    const back = ok(calcTitrationFromTotal({ targetVolumeMl: fwd.day1VolumeMl, infusionHours: 20, stepMlHr: 10, stepIntervalHours: 3, capMlHr: 65, roundingMlHr: 5 }))
+    expect(back.startRateMlHr).toBe(25)
+    expect(back.actualVolumeMl).toBe(fwd.day1VolumeMl)
+  })
+
+  it('uneven last interval is weighted by its shorter time', () => {
+    const v = ok(calcTitrationFromTotal({ ...base, targetVolumeMl: 900, infusionHours: 20, stepIntervalHours: 6 }))
+    expect(v.exactStartMlHr).toBe(33)
+    expect(v.schedule.map((s) => [s.rateMlHr, s.hoursOnDay1])).toEqual([[33, 6], [43, 6], [53, 6], [63, 2]])
+    expect(v.actualVolumeMl).toBe(900)
+  })
+
+  it('no step means a flat rate at the average', () => {
+    const v = ok(calcTitrationFromTotal({ ...base, targetVolumeMl: 1200, stepMlHr: 0 }))
+    expect(v.startRateMlHr).toBe(50)
+    expect(v.schedule).toHaveLength(1)
+  })
+
+  it('rejects a total above cap × hours', () => {
+    const r = calcTitrationFromTotal({ ...base, targetVolumeMl: 1500, capMlHr: 60 })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.errors[0]).toContain('1,440 mL')
+  })
+
+  it('rejects a total too small for the step pattern', () => {
+    const r = calcTitrationFromTotal({ ...base, targetVolumeMl: 300 })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.errors[0]).toContain('below zero')
+  })
+
+  it('adds day-1 nutrition when a formula is given', () => {
+    const v = ok(calcTitrationFromTotal({ ...base, capMlHr: 60, formula: osmolite12 }))
+    expect(v.day1Kcal).toBe(1248)
+    expect(v.day1ProteinG).toBe(57.7)
   })
 })

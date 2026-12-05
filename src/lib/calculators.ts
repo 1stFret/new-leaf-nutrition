@@ -440,6 +440,206 @@ export function calcTitration(input: TitrationInput): CalcResult<TitrationResult
   }
 }
 
+// ---------------------------------------------------------------------------
+// 3b. Titration solved from a Day-1 total
+//
+// The user knows how much volume they want on day 1 and the step pattern.
+// We solve for the starting rate.
+//
+// Without a cap, every rate is "start + i × step" for interval i, so:
+//   Day-1 volume = start × hours + step × Σ(i × hours at step i)
+//   → exact start = (total − volume added by the increases) ÷ hours
+// With equal intervals this is the same as: start = average − half the climb.
+//
+// With a cap, rates stop climbing at the cap. Volume still rises steadily as
+// the start rises, so we find the exact start by halving the search range.
+//
+// Pumps need practical numbers, so we round the start to the pump increment
+// and pick whichever neighbour lands closest to the target, then report the
+// difference honestly.
+// ---------------------------------------------------------------------------
+
+export interface TitrationFromTotalInput {
+  targetVolumeMl: number
+  infusionHours: number
+  stepMlHr: number
+  stepIntervalHours: number
+  /** Optional maximum rate; climbing stops here. */
+  capMlHr?: number | null
+  roundingMlHr: number
+  formula?: Pick<FormulaValues, 'kcalPerMl' | 'proteinGPerL' | 'freeWaterMlPerL'> | null
+}
+
+export interface TitrationFromTotalResult {
+  targetVolumeMl: number
+  averageRateMlHr: number
+  exactStartMlHr: number
+  startRateMlHr: number
+  endRateMlHr: number
+  capReached: boolean
+  /** Hour at which the final rate begins. */
+  hourOfLastIncrease: number
+  schedule: TitrationStep[]
+  actualVolumeMl: number
+  /** actual − target (negative = below target). */
+  differenceMl: number
+  alternative: { startRateMlHr: number; volumeMl: number } | null
+  day1Kcal: number | null
+  day1ProteinG: number | null
+  day1FreeWaterMl: number | null
+  steps: string[]
+}
+
+/** Segments of the infusion day: [startHour, hours] for each interval. */
+function segments(hours: number, interval: number, step: number): { start: number; hours: number }[] {
+  if (step <= 0 || interval <= 0 || interval >= hours) return [{ start: 0, hours }]
+  const out: { start: number; hours: number }[] = []
+  for (let t = 0; t < hours - 1e-9; t += interval) out.push({ start: t, hours: Math.min(interval, hours - t) })
+  return out
+}
+
+function ratesFor(start: number, step: number, segs: { start: number; hours: number }[], cap: number | null): number[] {
+  return segs.map((_, i) => (cap != null ? Math.min(start + i * step, cap) : start + i * step))
+}
+
+function volumeFor(start: number, step: number, segs: { start: number; hours: number }[], cap: number | null): number {
+  return ratesFor(start, step, segs, cap).reduce((sum, r, i) => sum + r * segs[i]!.hours, 0)
+}
+
+export function calcTitrationFromTotal(input: TitrationFromTotalInput): CalcResult<TitrationFromTotalResult> {
+  const errors: string[] = []
+  const V = input.targetVolumeMl
+  const H = input.infusionHours
+  const s = input.stepMlHr
+  const t = input.stepIntervalHours
+  const cap = input.capMlHr != null && Number.isFinite(input.capMlHr) ? input.capMlHr : null
+  const r = input.roundingMlHr
+  if (!isPositive(V)) errors.push('Enter a day-1 total above 0.')
+  if (!isPositive(H) || H > 24) errors.push('Infusion hours must be between 1 and 24.')
+  if (!isNonNegative(s)) errors.push('Step increment cannot be negative.')
+  if (isPositive(s) && !isPositive(t)) errors.push('Step interval must be above 0 hours.')
+  if (cap != null && !isPositive(cap)) errors.push('Rate cap must be above 0.')
+  if (!isPositive(r)) errors.push('Rounding must be above 0.')
+  if (errors.length) return fail(errors)
+
+  if (cap != null && V > cap * H + 1e-9) {
+    return fail([`Even running at the ${fmt(cap)} mL/hr cap for all ${fmt(H)} hours only gives ${fmt(cap * H)} mL. Lower the total or raise the cap.`])
+  }
+
+  const segs = segments(H, t, s)
+  const k = segs.length
+  const average = V / H
+  const addedByIncreases = segs.reduce((sum, seg, i) => sum + s * i * seg.hours, 0)
+
+  // Exact (unrounded) start
+  let exact: number
+  if (cap == null || Math.abs(volumeFor((V - addedByIncreases) / H, s, segs, cap) - V) < 1e-6) {
+    exact = (V - addedByIncreases) / H
+  } else {
+    // Volume is non-decreasing in start: bisect between 0 and the cap.
+    let lo = 0
+    let hi = cap
+    if (volumeFor(0, s, segs, cap) > V) lo = hi = -1
+    else
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2
+        if (volumeFor(mid, s, segs, cap) < V) lo = mid
+        else hi = mid
+      }
+    exact = (lo + hi) / 2
+  }
+  if (exact < 0) {
+    return fail([
+      `That total would need a start rate below zero. Try a smaller step, a longer step interval, or a larger day-1 total (the step pattern alone adds ${fmt(addedByIncreases)} mL).`,
+    ])
+  }
+
+  // Round: compare the pump-increment values either side of the exact start.
+  const maxStart = cap ?? Infinity
+  const down = Math.max(r, Math.floor(exact / r + 1e-9) * r)
+  const up = Math.min(maxStart, Math.max(r, Math.ceil(exact / r - 1e-9) * r))
+  const vDown = volumeFor(down, s, segs, cap)
+  const vUp = volumeFor(up, s, segs, cap)
+  const pickUp = Math.abs(vUp - V) < Math.abs(vDown - V)
+  const start = pickUp ? up : down
+  const alt = up !== down ? { startRateMlHr: pickUp ? down : up, volumeMl: round(pickUp ? vDown : vUp, 0) } : null
+
+  const rates = ratesFor(start, s, segs, cap)
+  // Merge consecutive equal rates (after reaching the cap) into one row.
+  const schedule: TitrationStep[] = []
+  rates.forEach((rate, i) => {
+    const last = schedule[schedule.length - 1]
+    if (last && last.rateMlHr === rate) last.hoursOnDay1 += segs[i]!.hours
+    else schedule.push({ step: schedule.length + 1, startHour: segs[i]!.start, rateMlHr: rate, hoursOnDay1: segs[i]!.hours })
+  })
+  const actual = round(rates.reduce((sum, rate, i) => sum + rate * segs[i]!.hours, 0), 0)
+  const diff = round(actual - V, 0)
+  const end = rates[rates.length - 1]!
+  const capReached = cap != null && end >= cap
+
+  const warnings: string[] = []
+  if (Math.abs(diff) / V > 0.05)
+    warnings.push(`After rounding, day 1 is ${fmt(Math.abs(diff))} mL ${diff < 0 ? 'below' : 'above'} the target. A smaller step or 1 mL/hr rounding will land closer.`)
+  if (exact < r) warnings.push(`The exact start (${fmt(exact, 1)} mL/hr) is below the smallest pump setting of ${fmt(r)} mL/hr.`)
+  if (cap != null && start >= cap) warnings.push('The start rate is already at the cap, so there are no increases.')
+
+  const fv = input.formula
+  const steps: string[] = []
+  steps.push(`Average rate = ${fmt(V)} mL ÷ ${fmt(H)} h = ${fmt(average, 1)} mL/hr`)
+  if (s > 0 && k > 1) {
+    const lastSeg = segs[k - 1]!
+    steps.push(
+      `Steps on day 1 = ${k} (a new rate every ${fmt(t, t % 1 ? 1 : 0)} h${lastSeg.hours !== t ? `; the last one runs ${fmt(lastSeg.hours, 1)} h` : ''})`,
+    )
+    if (cap == null) {
+      if (segs.every((g) => g.hours === t)) {
+        const climb = s * (k - 1)
+        steps.push(`Total climb = ${fmt(s)} × (${k} − 1) = ${fmt(climb)} mL/hr`)
+        steps.push(`Exact start = average − half the climb = ${fmt(average, 1)} − ${fmt(climb / 2, 1)} = ${fmt(exact, 1)} mL/hr`)
+      } else {
+        steps.push(`Volume added by the increases = ${fmt(addedByIncreases)} mL`)
+        steps.push(`Exact start = (${fmt(V)} − ${fmt(addedByIncreases)}) ÷ ${fmt(H)} h = ${fmt(exact, 1)} mL/hr`)
+      }
+    } else {
+      steps.push(`With the ${fmt(cap)} mL/hr cap, the start that gives exactly ${fmt(V)} mL is ${fmt(exact, 1)} mL/hr`)
+    }
+  } else {
+    steps.push(`No increases, so the rate is the average: ${fmt(exact, 1)} mL/hr`)
+  }
+  if (alt) {
+    steps.push(
+      `Rounded to ${fmt(r)} mL/hr: start ${fmt(down)} gives ${fmt(round(vDown, 0))} mL, start ${fmt(up)} gives ${fmt(round(vUp, 0))} mL → ${fmt(start)} is closer`,
+    )
+  } else {
+    steps.push(`Start rate = ${fmt(start)} mL/hr (already a ${fmt(r)} mL/hr setting)`)
+  }
+  steps.push(
+    `Day-1 volume = ${schedule.map((g) => `${fmt(g.rateMlHr)}×${fmt(g.hoursOnDay1, g.hoursOnDay1 % 1 ? 1 : 0)}h`).join(' + ')} = ${fmt(actual)} mL (${diff === 0 ? 'exactly on target' : `${fmt(Math.abs(diff))} mL ${diff < 0 ? 'below' : 'above'} target`})`,
+  )
+
+  return {
+    ok: true,
+    warnings,
+    value: {
+      targetVolumeMl: V,
+      averageRateMlHr: round(average, 1),
+      exactStartMlHr: round(exact, 1),
+      startRateMlHr: start,
+      endRateMlHr: end,
+      capReached,
+      hourOfLastIncrease: schedule[schedule.length - 1]!.startHour,
+      schedule,
+      actualVolumeMl: actual,
+      differenceMl: diff,
+      alternative: alt,
+      day1Kcal: fv && isPositive(fv.kcalPerMl) ? round(actual * fv.kcalPerMl, 0) : null,
+      day1ProteinG: fv ? round((actual * fv.proteinGPerL) / 1000, 1) : null,
+      day1FreeWaterMl: fv ? round((actual * fv.freeWaterMlPerL) / 1000, 0) : null,
+      steps,
+    },
+  }
+}
+
 // ===========================================================================
 // 4. Refeeding Syndrome Risk & Initiation Guard
 // ===========================================================================

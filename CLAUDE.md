@@ -1,0 +1,26 @@
+# New Leaf Nutrition — working rules
+
+These rules apply to every session (human or AI) working in this repo.
+
+## Deploy safety
+- `main` is the LIVE site. Cloudflare deploys every push to `main` automatically.
+- **Never commit or push to `main` directly.** Do all work on a new branch named for the change (e.g. `titration-day1-total`).
+- Push the branch so Cloudflare builds a **preview URL**; share that link for testing.
+- Merge to `main` **only** when the owner explicitly says "ship it", "merge", or "merge to main". "Build and preview" never means merge.
+- If unsure what a step will change on the live site, ask first.
+
+## Before pushing any branch
+1. `npm test` — all tests pass.
+2. `npm run build` — zero TypeScript or build errors.
+3. Check the changed screens at phone (iPhone-size) and laptop widths.
+
+## Clinical code
+- Calculator math lives in `src/lib/calculators.ts` as pure functions with tests in `src/lib/calculators.test.ts`. Add or update tests for any math change, including a worked example.
+- Reference values (formulas, thickeners, defaults) live in `src/lib/clinicalData.ts` with a source and "checked" date. Never invent clinical values; cite the source.
+- Show the worked math ("Show the math") for every result — the primary user has dyscalculia.
+
+## Privacy (non-negotiable)
+- Calculator inputs stay in React state only. Never write them to a server, localStorage, sessionStorage, IndexedDB, cookies, URLs or analytics.
+- No patient identifiers (names, DOB, MRN, dates, free-text patient notes) anywhere.
+- Only Settings preferences (no patient data) may be saved on the device.
+- Never put a Supabase service_role key or any secret in frontend code.

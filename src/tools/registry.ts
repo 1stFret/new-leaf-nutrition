@@ -29,8 +29,8 @@ export const TOOLS: ToolMeta[] = [
     id: 'titration',
     name: 'Pump Titration Scheduler',
     category: 'Enteral',
-    description: 'Step-by-step rate advancement schedule, time to goal and day-1 delivered volume and nutrition.',
-    keywords: ['advance', 'titrate', 'rate', 'pump', 'schedule', 'goal'],
+    description: 'Step-by-step rate advancement schedule. Solve from start and goal rates, or from the day-1 total you want.',
+    keywords: ['advance', 'titrate', 'rate', 'pump', 'schedule', 'goal', 'day 1', 'total', 'start rate'],
   },
   {
     id: 'refeeding',
