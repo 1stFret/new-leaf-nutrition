@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { LeafMark } from '../components/LeafMark'
 import { TokenNotice } from '../components/TokenNotice'
 import { useAuth } from '../state/auth'
-import { isCompleteCode, isValidEmail, normalizeCode } from '../lib/auth'
+import { isCompleteCode, isValidEmail } from '../lib/auth'
 
 const INPUT =
   'h-12 w-full rounded-xl border border-wood-200 bg-white px-3.5 text-lg text-ink placeholder:text-ink-faint focus:border-sage-400 focus:outline-none'
@@ -119,10 +119,16 @@ export default function SignInPage() {
               {busy && <Loader2 size={20} className="animate-spin" aria-hidden="true" />}
               Sign in
             </button>
-            <p className="text-center text-sm text-ink-faint">Entered {normalizeCode(code).length} digits</p>
           </form>
         )}
       </div>
+
+      <p className="mt-5 text-center text-[15px] text-ink-soft">
+        Not a member yet?{' '}
+        <Link to="/request-access" className="font-bold text-sage-700 hover:underline">
+          Request access
+        </Link>
+      </p>
 
       <div className="mt-5">
         <TokenNotice />

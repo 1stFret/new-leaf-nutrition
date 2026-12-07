@@ -11,6 +11,8 @@ import TitrationTool from './tools/TitrationTool'
 import RefeedingTool from './tools/RefeedingTool'
 import IddsiTool from './tools/IddsiTool'
 import SignInPage from './pages/SignInPage'
+import RequestAccessPage from './pages/RequestAccessPage'
+import RequestsPage from './pages/RequestsPage'
 import { SettingsProvider } from './state/settings'
 import { AuthProvider, useAuth } from './state/auth'
 import { LeafMark } from './components/LeafMark'
@@ -52,6 +54,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="signin" element={<SignInPage />} />
+            <Route path="request-access" element={<RequestAccessPage />} />
             <Route element={<RequireAuth />}>
               <Route element={<Layout />}>
                 <Route index element={<Dashboard />} />
@@ -61,6 +64,7 @@ export default function App() {
                 <Route path="ceu" element={<ComingSoon section="ceu" />} />
                 <Route path="contacts" element={<ComingSoon section="contacts" />} />
                 <Route path="settings" element={<SettingsPage />} />
+                <Route path="requests" element={<RequestsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Route>

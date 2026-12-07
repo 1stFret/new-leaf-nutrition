@@ -4,6 +4,7 @@ import { useSettings } from '../state/settings'
 import { useAuth } from '../state/auth'
 import { TokenNotice } from '../components/TokenNotice'
 import { LogOut } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 export default function SettingsPage() {
   const { settings, update, resetSettings } = useSettings()
@@ -32,6 +33,11 @@ export default function SettingsPage() {
             <dd className="text-ink-soft">{role === 'admin' ? 'Admin' : role === 'dietitian' ? 'Dietitian' : 'Not set yet'}</dd>
           </dl>
           <TokenNotice />
+          {role === 'admin' && (
+            <Link to="/requests" className="inline-flex h-12 items-center rounded-xl border border-sage-200 bg-sage-50 px-5 text-[15px] font-bold text-sage-800 hover:bg-sage-100">
+              Review access requests
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => void signOut()}
