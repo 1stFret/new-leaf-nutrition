@@ -1,9 +1,14 @@
 import { Card, Field, NumberField, Segmented } from '../components/ui'
 import { DEFAULT_VENT_KCAL_PER_KG, VENT_GUIDANCE, VENT_LABELS, type VentStatus } from '../lib/clinicalData'
 import { useSettings } from '../state/settings'
+import { useAuth } from '../state/auth'
+import { TokenNotice } from '../components/TokenNotice'
+import { LogOut } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 export default function SettingsPage() {
   const { settings, update, resetSettings } = useSettings()
+  const { email, role, displayName, signOut } = useAuth()
   const setVent = (k: VentStatus, v: string) => {
     const n = parseFloat(v)
     update({ ventKcalPerKg: { ...settings.ventKcalPerKg, [k]: Number.isFinite(n) ? n : DEFAULT_VENT_KCAL_PER_KG[k] } })
@@ -18,6 +23,30 @@ export default function SettingsPage() {
           calculation.
         </p>
       </div>
+
+      <Card title="Account">
+        <div className="space-y-4">
+          <dl className="grid gap-x-6 gap-y-2 text-[15px] sm:grid-cols-[auto_1fr]">
+            <dt className="font-bold text-ink">Signed in as</dt>
+            <dd className="text-ink-soft">{displayName ? `${displayName} (${email})` : email}</dd>
+            <dt className="font-bold text-ink">Role</dt>
+            <dd className="text-ink-soft">{role === 'admin' ? 'Admin' : role === 'dietitian' ? 'Dietitian' : 'Not set yet'}</dd>
+          </dl>
+          <TokenNotice />
+          {role === 'admin' && (
+            <Link to="/requests" className="inline-flex h-12 items-center rounded-xl border border-sage-200 bg-sage-50 px-5 text-[15px] font-bold text-sage-800 hover:bg-sage-100">
+              Review access requests
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="inline-flex h-12 items-center gap-2 rounded-xl border border-wood-200 bg-white px-5 text-[15px] font-bold text-wood-700 hover:bg-wood-100"
+          >
+            <LogOut size={20} aria-hidden="true" /> Sign out
+          </button>
+        </div>
+      </Card>
 
       <Card title="Clinical standards">
         <Field label="Default refeeding criteria" hint="ASPEN 2020 consensus or NICE CG32. You can switch inside the refeeding tool at any time.">
