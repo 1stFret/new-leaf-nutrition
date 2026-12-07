@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import Dashboard from './pages/Dashboard'
 import ToolsPage from './pages/ToolsPage'
@@ -10,7 +10,10 @@ import TubeFeedTool from './tools/TubeFeedTool'
 import TitrationTool from './tools/TitrationTool'
 import RefeedingTool from './tools/RefeedingTool'
 import IddsiTool from './tools/IddsiTool'
+import SignInPage from './pages/SignInPage'
 import { SettingsProvider } from './state/settings'
+import { AuthProvider, useAuth } from './state/auth'
+import { LeafMark } from './components/LeafMark'
 
 const TOOL_COMPONENTS: Record<string, ComponentType> = {
   intake: IntakeTool,
@@ -28,23 +31,42 @@ function ToolRoute() {
   return <Tool key={toolId} />
 }
 
+/** Everything except /signin needs a signed-in session. */
+function RequireAuth() {
+  const { status } = useAuth()
+  if (status === 'loading') {
+    return (
+      <div className="grid min-h-dvh place-items-center" role="status" aria-label="Loading">
+        <LeafMark className="h-14 w-14 animate-pulse" />
+      </div>
+    )
+  }
+  if (status === 'signedOut') return <Navigate to="/signin" replace />
+  return <Outlet />
+}
+
 export default function App() {
   return (
-    <SettingsProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="tools" element={<ToolsPage />} />
-            <Route path="tools/:toolId" element={<ToolRoute />} />
-            <Route path="news" element={<ComingSoon section="news" />} />
-            <Route path="ceu" element={<ComingSoon section="ceu" />} />
-            <Route path="contacts" element={<ComingSoon section="contacts" />} />
-            <Route path="settings" element={<SettingsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </SettingsProvider>
+    <AuthProvider>
+      <SettingsProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="signin" element={<SignInPage />} />
+            <Route element={<RequireAuth />}>
+              <Route element={<Layout />}>
+                <Route index element={<Dashboard />} />
+                <Route path="tools" element={<ToolsPage />} />
+                <Route path="tools/:toolId" element={<ToolRoute />} />
+                <Route path="news" element={<ComingSoon section="news" />} />
+                <Route path="ceu" element={<ComingSoon section="ceu" />} />
+                <Route path="contacts" element={<ComingSoon section="contacts" />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </SettingsProvider>
+    </AuthProvider>
   )
 }
