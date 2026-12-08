@@ -11,6 +11,7 @@ import TitrationTool from './tools/TitrationTool'
 import RefeedingTool from './tools/RefeedingTool'
 import IddsiTool from './tools/IddsiTool'
 import SignInPage from './pages/SignInPage'
+import NamePromptPage from './pages/NamePromptPage'
 import RequestAccessPage from './pages/RequestAccessPage'
 import RequestsPage from './pages/RequestsPage'
 import { SettingsProvider } from './state/settings'
@@ -35,8 +36,8 @@ function ToolRoute() {
 
 /** Everything except /signin needs a signed-in session. */
 function RequireAuth() {
-  const { status } = useAuth()
-  if (status === 'loading') {
+  const { status, profileStatus, displayName } = useAuth()
+  if (status === 'loading' || (status === 'signedIn' && profileStatus === 'loading')) {
     return (
       <div className="grid min-h-dvh place-items-center" role="status" aria-label="Loading">
         <LeafMark className="h-14 w-14 animate-pulse" />
@@ -44,6 +45,8 @@ function RequireAuth() {
     )
   }
   if (status === 'signedOut') return <Navigate to="/signin" replace />
+  // First sign-in: ask for a first name once, before showing the app.
+  if (profileStatus === 'ready' && displayName === null) return <NamePromptPage />
   return <Outlet />
 }
 
