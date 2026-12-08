@@ -227,3 +227,20 @@ export const VENT_GUIDANCE: Record<VentStatus, string> = {
 
 export const DEFAULT_PROTEIN_G_PER_KG = 1.2
 export const DEFAULT_FLUID_ML_PER_KG = 30
+
+// ---------------------------------------------------------------------------
+// CDR recertification requirements (per five-year cycle)
+// ---------------------------------------------------------------------------
+export type CdrCredential = 'RD' | 'DTR'
+
+export const CDR_REQUIREMENTS: Record<CdrCredential, { label: string; totalHours: number; ethicsHours: number }> = {
+  RD: { label: 'RD / RDN', totalHours: 75, ethicsHours: 1 },
+  DTR: { label: 'DTR / NDTR', totalHours: 50, ethicsHours: 1 },
+}
+
+export const CDR_REQUIREMENTS_SOURCE = {
+  // 1 CPEU = 1 hour. The 1 CPEU may be in ethics OR health equity.
+  // Cycle dates are shown on the Dashboard of each practitioner's myCDR account.
+  source: 'CDR, Universal PDP Guide and Recertification Information (cdrnet.org/recertification-information, cdrnet.org/universalpdpguide)',
+  checked: '2026-12',
+} as const
