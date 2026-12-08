@@ -24,7 +24,7 @@ These rules apply to every session (human or AI) working in this repo.
 - No patient identifiers (names, DOB, MRN, dates, free-text patient notes) anywhere.
 - Only Settings preferences (no patient data) may be saved on the device.
 - Exception (approved by the owner): the Supabase auth session token (storage key `newleaf.auth.v1`) may be stored on the device so members stay signed in. It identifies the account only. Calculator inputs may still never be stored.
-- Auth uses emailed one-time codes only (no tokens in URLs). Public sign-up stays OFF; accounts are created by an admin in Supabase.
+- Auth uses emailed one-time codes only (no tokens in URLs). Public sign-up stays OFF. Accounts are created either by an admin in Supabase or by the admin-only `approve-request` Edge Function (supabase/functions/approve-request). The service-role key exists only as that function's Supabase-provided environment variable, never in frontend code, the repo or chat. The function takes the email from the saved request, never from the caller, and its decision logic (logic.ts) must keep its tests.
 - Every route except `/signin` and `/request-access` requires a signed-in session.
 - The access-request form stores only an applicant's name, email and type (no patient information, no free-text box). Only admins can read requests; delete them when handled. Accounts are still created by hand in Supabase.
 - Never put a Supabase service_role key or any secret in frontend code.
