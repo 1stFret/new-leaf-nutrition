@@ -106,7 +106,13 @@ export default function OpportunitiesPage() {
         </Link>
         <h1 className="text-[32px] font-semibold">CEU opportunities</h1>
         <p className="mt-1 text-ink-soft">
-          Upcoming events that may earn CEUs. These are only links and listed facts. Hours are what the provider lists, not a promise. Confirm CDR credit with the provider before you sign up.
+          Upcoming events that may earn CEUs, gathered so you don't have to go looking.
+        </p>
+        <p
+          role="note"
+          className="mt-3 rounded-2xl border border-sage-200 bg-sage-50 px-4 py-3 text-[15px] text-ink"
+        >
+          <strong>Please note:</strong> New Leaf does not guarantee that any of these earn CEUs. Hours are what the provider lists. Always follow up with the provider to confirm CDR credit before you sign up.
         </p>
       </div>
 
