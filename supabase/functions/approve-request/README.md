@@ -19,3 +19,8 @@ welcome message.
 6. Test with a throwaway email: submit a request from the sign-in screen, then approve it from Settings -> Review access requests.
 
 Run `supabase/request-access.sql` first if you haven't (it creates the requests table).
+
+
+## Required: grants for the function
+
+This project has automatic API grants off, so run `supabase/function-grants.sql` once in the SQL Editor. Without it the function can't read profiles and every approval fails with "Only admins can approve requests."
