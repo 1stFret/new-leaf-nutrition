@@ -36,8 +36,8 @@ export const TOOLS: ToolMeta[] = [
     id: 'refeeding',
     name: 'Refeeding Risk & Initiation Guard',
     category: 'Critical Care',
-    description: 'Risk screening by ASPEN 2020 or NICE CG32 criteria, conservative starting kcal/kg and monitoring reminders.',
-    keywords: ['refeeding', 'phosphorus', 'potassium', 'magnesium', 'thiamin', 'aspen', 'nice', 'malnutrition'],
+    description: 'Risk screening by ASPEN 2020 criteria, conservative starting kcal/kg and monitoring reminders.',
+    keywords: ['refeeding', 'phosphorus', 'potassium', 'magnesium', 'thiamin', 'aspen', 'malnutrition'],
   },
   {
     id: 'iddsi',

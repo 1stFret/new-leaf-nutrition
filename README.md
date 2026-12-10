@@ -10,7 +10,7 @@ No logins, no database, no environment variables.
 | Intake & Requirements | kcal / protein / fluid from weight, BMI, % weight change (with timeframe), ventilation-aware kcal/kg defaults |
 | Tube Feed Regimen & Flush | continuous, cyclic or bolus regimens; modular protein; free-water flushes (Q4h / Q6h / with feeds) |
 | Pump Titration Scheduler | step-by-step schedule, time to goal, day-1 volume and nutrition |
-| Refeeding Risk & Initiation Guard | ASPEN 2020 **or** NICE CG32 criteria, conservative day-1 kcal, advancement plan, monitoring reminders |
+| Refeeding Risk & Initiation Guard | ASPEN 2020 criteria, conservative day-1 kcal, advancement plan, monitoring reminders |
 | IDDSI Thickener Mixing | pumps / packets / scoops per serving and per day for IDDSI drink levels 1–4 |
 
 ---
