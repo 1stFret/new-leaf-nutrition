@@ -14,3 +14,8 @@ All of these happen in your Supabase dashboard. Nothing here needs a secret key.
 7. **Cloudflare build variables.** `VITE_SUPABASE_URL` (base address, no `/rest/v1/`) and `VITE_SUPABASE_ANON_KEY` (publishable key) under Settings -> Build -> Variables and secrets.
 
 Note: Supabase's built-in email sender is limited to a few messages per hour and is meant for testing. If codes are slow or blocked, add a custom SMTP sender (Authentication -> Emails -> SMTP Settings).
+
+# CEU opportunities setup (optional feed)
+
+1. SQL Editor: run `ceu-opportunities.sql` once.
+2. For the automatic helper, follow `functions/fetch-ceu-opportunities/README.md`. Every automatic source starts off. You can use the feed with hand-added listings alone.
