@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { AlertTriangle, CheckCircle2, Loader2, Pencil, Search, Trash2 } from 'lucide-react'
 import { Card, NumberField, Segmented } from '../components/ui'
 import { supabase } from '../lib/supabase'
+import type { LogPrefill } from '../lib/opportunities'
 import { CDR_REQUIREMENTS, type CdrCredential } from '../lib/clinicalData'
 import {
   defaultsFor,
@@ -38,6 +40,13 @@ const PRIMARY =
   'inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-sage-600 px-5 text-[17px] font-bold text-white hover:bg-sage-700 active:bg-sage-800 disabled:cursor-not-allowed disabled:opacity-50'
 const SECONDARY = 'inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-wood-200 bg-white px-5 text-[15px] font-bold text-wood-700 hover:bg-wood-100'
 
+/** The "Log this" hand-off from the opportunities page: title, provider, hours, ethics only. */
+function readPrefill(state: unknown): LogPrefill | null {
+  const p = (state as { prefill?: Partial<LogPrefill> } | null)?.prefill
+  if (!p || typeof p.title !== 'string' || typeof p.provider !== 'string' || typeof p.hours !== 'string' || typeof p.isEthics !== 'boolean') return null
+  return { title: p.title.slice(0, 150), provider: p.provider.slice(0, 100), hours: p.hours.slice(0, 8), isEthics: p.isEthics }
+}
+
 const toCycle = (c: CycleRow): CeuCycle => ({
   cycleStart: c.cycle_start,
   cycleEnd: c.cycle_end,
@@ -70,6 +79,15 @@ export default function CeuPage() {
   const [entries, setEntries] = useState<EntryRow[]>([])
   const [editingCycle, setEditingCycle] = useState(false)
   const [editingEntry, setEditingEntry] = useState<EntryRow | null>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [prefill, setPrefill] = useState<LogPrefill | null>(() => readPrefill(location.state))
+
+  // Don't keep the hand-off in the browser's history once we've taken it.
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const load = useCallback(async () => {
     if (!supabase) {
@@ -112,6 +130,9 @@ export default function CeuPage() {
         <p className="mt-1 text-ink-soft">
           Your CDR recertification cycle and the CPEUs you’ve logged. Only you can see this in the app. Please never put patient information in a title.
         </p>
+        <Link to="/ceu/opportunities" className="mt-3 inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-wood-200 bg-white px-5 text-[15px] font-bold text-wood-700 hover:bg-wood-100">
+          <Search size={18} aria-hidden="true" /> Find CEU opportunities
+        </Link>
       </div>
 
       {status === 'loading' && (
@@ -141,11 +162,13 @@ export default function CeuPage() {
           <ProgressCard cycle={cycle} summary={summary} onEdit={() => setEditingCycle(true)} />
 
           <EntryForm
-            key={editingEntry?.id ?? 'new'}
+            key={editingEntry?.id ?? (prefill ? 'prefill' : 'new')}
             initial={editingEntry}
-            onCancel={editingEntry ? () => setEditingEntry(null) : undefined}
+            prefill={editingEntry ? null : prefill}
+            onCancel={editingEntry ? () => setEditingEntry(null) : prefill ? () => setPrefill(null) : undefined}
             onSaved={async () => {
               setEditingEntry(null)
+              setPrefill(null)
               await load()
             }}
           />
@@ -321,12 +344,12 @@ function CycleForm({ initial, onSaved, onCancel }: { initial: CycleRow | null; o
 }
 
 // ---------------------------------------------------------------------------
-function EntryForm({ initial, onSaved, onCancel }: { initial: EntryRow | null; onSaved: () => void | Promise<void>; onCancel?: () => void }) {
-  const [title, setTitle] = useState(initial?.title ?? '')
-  const [provider, setProvider] = useState(initial?.provider ?? '')
+function EntryForm({ initial, prefill, onSaved, onCancel }: { initial: EntryRow | null; prefill?: LogPrefill | null; onSaved: () => void | Promise<void>; onCancel?: () => void }) {
+  const [title, setTitle] = useState(initial?.title ?? prefill?.title ?? '')
+  const [provider, setProvider] = useState(initial?.provider ?? prefill?.provider ?? '')
   const [date, setDate] = useState(initial?.completed_on ?? '')
-  const [hours, setHours] = useState(initial ? String(Number(initial.hours)) : '')
-  const [ethics, setEthics] = useState(initial?.is_ethics ?? false)
+  const [hours, setHours] = useState(initial ? String(Number(initial.hours)) : prefill?.hours ?? '')
+  const [ethics, setEthics] = useState(initial?.is_ethics ?? prefill?.isEthics ?? false)
   const [errors, setErrors] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
 
@@ -354,6 +377,11 @@ function EntryForm({ initial, onSaved, onCancel }: { initial: EntryRow | null; o
 
   return (
     <Card title={initial ? 'Edit CEU' : 'Add a CEU'}>
+      {prefill && !initial && (
+        <p className="mb-4 rounded-xl bg-sage-50 p-3 text-[15px] text-sage-800">
+          Filled in from the opportunity you chose. Add it to your log once you’ve completed it: check the hours against your certificate and enter the date you finished.
+        </p>
+      )}
       <form onSubmit={submit} noValidate className="space-y-4">
         <div>
           <Label htmlFor="ceu-title">Title</Label>

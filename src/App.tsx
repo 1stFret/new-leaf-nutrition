@@ -6,6 +6,7 @@ import ToolsPage from './pages/ToolsPage'
 import SettingsPage from './pages/SettingsPage'
 import ComingSoon from './pages/ComingSoon'
 import CeuPage from './pages/CeuPage'
+import OpportunitiesPage from './pages/OpportunitiesPage'
 import IntakeTool from './tools/IntakeTool'
 import TubeFeedTool from './tools/TubeFeedTool'
 import TitrationTool from './tools/TitrationTool'
@@ -66,6 +67,7 @@ export default function App() {
                 <Route path="tools/:toolId" element={<ToolRoute />} />
                 <Route path="news" element={<ComingSoon section="news" />} />
                 <Route path="ceu" element={<CeuPage />} />
+                <Route path="ceu/opportunities" element={<OpportunitiesPage />} />
                 <Route path="contacts" element={<ComingSoon section="contacts" />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="requests" element={<RequestsPage />} />
