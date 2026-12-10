@@ -4,11 +4,22 @@ import { useSettings } from '../state/settings'
 import { useAuth } from '../state/auth'
 import { TokenNotice } from '../components/TokenNotice'
 import { LogOut } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { validateFirstName } from '../lib/names'
 import { Link } from 'react-router-dom'
 
 export default function SettingsPage() {
   const { settings, update, resetSettings } = useSettings()
-  const { email, role, displayName, signOut } = useAuth()
+  const { email, role, displayName, signOut, saveDisplayName } = useAuth()
+  const [nameDraft, setNameDraft] = useState(displayName ?? '')
+  const [nameMsg, setNameMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => setNameDraft(displayName ?? ''), [displayName])
+  const saveName = async () => {
+    const check = validateFirstName(nameDraft)
+    if (!check.ok) return setNameMsg({ ok: false, text: check.message })
+    const res = await saveDisplayName(check.value)
+    setNameMsg(res.ok ? { ok: true, text: 'Saved.' } : { ok: false, text: res.message })
+  }
   const setVent = (k: VentStatus, v: string) => {
     const n = parseFloat(v)
     update({ ventKcalPerKg: { ...settings.ventKcalPerKg, [k]: Number.isFinite(n) ? n : DEFAULT_VENT_KCAL_PER_KG[k] } })
@@ -32,6 +43,38 @@ export default function SettingsPage() {
             <dt className="font-bold text-ink">Role</dt>
             <dd className="text-ink-soft">{role === 'admin' ? 'Admin' : role === 'dietitian' ? 'Dietitian' : 'Not set yet'}</dd>
           </dl>
+          <div>
+            <label htmlFor="settings-first-name" className="mb-1.5 block text-[15px] font-bold text-ink">
+              First name
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="settings-first-name"
+                type="text"
+                autoComplete="given-name"
+                maxLength={40}
+                value={nameDraft}
+                onChange={(e) => {
+                  setNameDraft(e.target.value)
+                  setNameMsg(null)
+                }}
+                className="h-12 min-w-0 flex-1 rounded-xl border border-wood-200 bg-white px-3.5 text-lg text-ink focus:border-sage-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => void saveName()}
+                disabled={nameDraft.trim() === (displayName ?? '')}
+                className="h-12 rounded-xl bg-sage-600 px-5 text-[15px] font-bold text-white hover:bg-sage-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Save
+              </button>
+            </div>
+            {nameMsg && (
+              <p role="status" className={`mt-1.5 text-sm ${nameMsg.ok ? 'text-sage-700' : 'text-rose-ink'}`}>
+                {nameMsg.text}
+              </p>
+            )}
+          </div>
           <TokenNotice />
           {role === 'admin' && (
             <Link to="/requests" className="inline-flex h-12 items-center rounded-xl border border-sage-200 bg-sage-50 px-5 text-[15px] font-bold text-sage-800 hover:bg-sage-100">

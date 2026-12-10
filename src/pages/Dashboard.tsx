@@ -4,16 +4,12 @@ import { BookOpen, GraduationCap, Sprout } from 'lucide-react'
 import { TOOLS } from '../tools/registry'
 import { useSettings } from '../state/settings'
 import { ToolCard } from './ToolsPage'
-
-function greeting(): string {
-  const h = new Date().getHours()
-  if (h < 12) return 'Good morning'
-  if (h < 17) return 'Good afternoon'
-  return 'Good evening'
-}
+import { useAuth } from '../state/auth'
+import { greetingLine } from '../lib/names'
 
 export default function Dashboard() {
   const { settings } = useSettings()
+  const { displayName } = useAuth()
   const pinned = TOOLS.filter((t) => settings.pinnedTools.includes(t.id))
 
   return (
@@ -23,7 +19,7 @@ export default function Dashboard() {
           <Sprout size={20} />
           <span className="text-sm font-bold uppercase tracking-wide">New Leaf Nutrition</span>
         </div>
-        <h1 className="mt-2 text-[32px] font-semibold leading-tight sm:text-[38px]">{greeting()}.</h1>
+        <h1 className="mt-2 text-[32px] font-semibold leading-tight sm:text-[38px]">{greetingLine(displayName, new Date())}</h1>
         <p className="mt-2 max-w-xl text-ink-soft">Calm, careful math for clinical nutrition. Pick a pinned tool below or browse them all.</p>
         <Link to="/tools" className="mt-5 inline-flex h-12 items-center rounded-xl bg-sage-600 px-5 font-bold text-white hover:bg-sage-700">
           Browse all tools
