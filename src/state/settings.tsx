@@ -1,15 +1,13 @@
-// User PREFERENCES only (units, rounding, default standards, pinned tools).
+// User PREFERENCES only (units, rounding, pinned tools).
 // These contain no patient information, so they may be saved in the browser.
 // Calculator inputs are NEVER stored here or anywhere else — they live only in
 // component state and vanish on reset, navigation or reload.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DEFAULT_VENT_KCAL_PER_KG, type VentStatus } from '../lib/clinicalData'
-import type { RefeedingStandard } from '../lib/calculators'
 import type { HeightUnit, VolumeUnit, WeightUnit } from '../lib/units'
 
 export interface Settings {
-  refeedingStandard: RefeedingStandard
   pumpRoundingMlHr: 1 | 5
   bolusRounding: 'exact' | 'carton'
   flushRoundingMl: 5 | 10
@@ -21,7 +19,6 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  refeedingStandard: 'ASPEN',
   pumpRoundingMlHr: 1,
   bolusRounding: 'exact',
   flushRoundingMl: 5,
@@ -38,7 +35,8 @@ function load(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return DEFAULT_SETTINGS
-    const parsed = JSON.parse(raw) as Partial<Settings>
+    const parsed = JSON.parse(raw) as Partial<Settings> & { refeedingStandard?: unknown }
+    delete parsed.refeedingStandard // retired setting from an earlier version
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,

@@ -644,36 +644,30 @@ export function calcTitrationFromTotal(input: TitrationFromTotalInput): CalcResu
 // 4. Refeeding Syndrome Risk & Initiation Guard
 // ===========================================================================
 
-export type RefeedingStandard = 'ASPEN' | 'NICE'
 export type Severity3 = 'none' | 'moderate' | 'significant'
 export type ElectrolyteStatus = 'normal' | 'mildlyLow' | 'significantlyLow'
 
 export interface RefeedingInput {
-  standard: RefeedingStandard
   weightKg: number
   bmi: number | null
   weightLossPct: number | null
   weightLossMonths: WeightLossMonths
   /** Days of little or no (negligible) intake. */
   daysLittleOrNoIntake: number
-  /** ASPEN: reduced (partial) intake severity. */
+  /** Reduced (partial) intake severity. */
   reducedIntake: Severity3
   electrolytes: ElectrolyteStatus
-  /** NICE: history of alcohol misuse or drugs incl. insulin, chemotherapy, antacids, diuretics. */
-  alcoholOrDrugs: boolean
-  /** ASPEN */
   fatLoss: Severity3
-  /** ASPEN */
   muscleLoss: Severity3
-  /** ASPEN: higher-risk comorbidities */
+  /** Higher-risk comorbidities. */
   comorbidity: Severity3
   /** Optional full energy goal to build an advancement plan. */
   goalKcal?: number | null
-  /** Chosen day-1 kcal/kg (must sit inside the standard's range). */
+  /** Chosen day-1 kcal/kg (must sit inside the ASPEN range). */
   startKcalPerKg?: number | null
 }
 
-export type RefeedingRisk = 'Not at risk by these criteria' | 'At risk' | 'Moderate risk' | 'Significant risk' | 'High risk' | 'Extremely high risk'
+export type RefeedingRisk = 'Not at risk by these criteria' | 'Moderate risk' | 'Significant risk'
 
 export interface AdvancementDay {
   label: string
@@ -681,7 +675,6 @@ export interface AdvancementDay {
 }
 
 export interface RefeedingResult {
-  standard: RefeedingStandard
   risk: RefeedingRisk
   atRisk: boolean
   criteriaMet: string[]
@@ -730,13 +723,6 @@ const ASPEN_MONITORING = [
   'Monitor vital signs, fluid balance and cardiorespiratory status closely during the first days.',
 ]
 
-const NICE_MONITORING = [
-  'Check potassium, phosphate and magnesium before feeding; supplement per NICE CG32 unless levels are already high.',
-  'Thiamine 200–300 mg/day plus vitamin B co strong for the first 10 days, starting before feeding (NICE CG32).',
-  'Restore circulatory volume and monitor fluid balance and clinical status closely.',
-  'Monitor electrolytes daily during the first week, or per local protocol.',
-]
-
 export function calcRefeeding(input: RefeedingInput): CalcResult<RefeedingResult> {
   const errors: string[] = []
   if (!isPositive(input.weightKg)) errors.push('Enter a weight above 0.')
@@ -752,72 +738,35 @@ export function calcRefeeding(input: RefeedingInput): CalcResult<RefeedingResult
   let range: [number, number] | null = null
   let advancementNote: string | null = null
 
-  if (input.standard === 'ASPEN') {
-    const items: [string, Severity3][] = [
-      [`BMI ${input.bmi ?? '—'}`, aspenBmiSeverity(input.bmi)],
-      [`Weight loss ${input.weightLossPct ?? '—'}% over ${input.weightLossMonths} mo`, aspenWeightLossSeverity(input.weightLossPct, input.weightLossMonths)],
-      [
-        'Energy intake',
-        worst(aspenIntakeDaysSeverity(input.daysLittleOrNoIntake), input.reducedIntake),
-      ],
-      [
-        'Pre-feeding K / Phos / Mg',
-        input.electrolytes === 'significantlyLow' ? 'significant' : input.electrolytes === 'mildlyLow' ? 'moderate' : 'none',
-      ],
-      ['Loss of subcutaneous fat', input.fatLoss],
-      ['Loss of muscle mass', input.muscleLoss],
-      ['Higher-risk comorbidities', input.comorbidity],
-    ]
-    const sig = items.filter(([, s]) => s === 'significant')
-    const mod = items.filter(([, s]) => s === 'moderate')
-    for (const [label, s] of items) if (s !== 'none') criteria.push(`${label}: ${s}`)
-    if (sig.length >= 1) risk = 'Significant risk'
-    else if (mod.length >= 2) risk = 'Moderate risk'
-    else risk = 'Not at risk by these criteria'
-    if (risk !== 'Not at risk by these criteria') {
-      range = [10, 20]
-      advancementNote = 'Advance by about 33% of goal every 1–2 days as tolerated (ASPEN 2020).'
-    }
-    if (input.weightLossMonths === 12 && (input.weightLossPct ?? 0) > 0)
-      warnings.push('ASPEN weight-loss criteria cover 1, 3 and 6 months; the 12-month value was not scored.')
-    if (risk === 'Not at risk by these criteria' && mod.length === 1)
-      warnings.push('One moderate criterion was found; ASPEN moderate risk needs two.')
-  } else {
-    const bmi = input.bmi
-    const wl = input.weightLossMonths <= 6 ? input.weightLossPct ?? 0 : 0
-    const d = input.daysLittleOrNoIntake
-    const major: string[] = []
-    const minor: string[] = []
-    if (bmi != null && bmi < 16) major.push(`BMI < 16 (${bmi})`)
-    else if (bmi != null && bmi < 18.5) minor.push(`BMI < 18.5 (${bmi})`)
-    if (wl > 15) major.push(`Weight loss > 15% in 3–6 months (${wl}%)`)
-    else if (wl > 10) minor.push(`Weight loss > 10% in 3–6 months (${wl}%)`)
-    if (d > 10) major.push(`Little or no intake > 10 days (${d})`)
-    else if (d > 5) minor.push(`Little or no intake > 5 days (${d})`)
-    if (input.electrolytes !== 'normal') major.push('Low K, Phos or Mg before feeding')
-    if (input.alcoholOrDrugs) minor.push('Alcohol misuse or relevant drugs (insulin, chemotherapy, antacids, diuretics)')
-    criteria.push(...major.map((m) => `Major: ${m}`), ...minor.map((m) => `Minor: ${m}`))
-
-    const extreme = (bmi != null && bmi < 14) || d > 15
-    const high = major.length >= 1 || minor.length >= 2
-    if (extreme) {
-      risk = 'Extremely high risk'
-      range = [0, 5]
-      criteria.push(bmi != null && bmi < 14 ? `Extreme: BMI < 14 (${bmi})` : `Extreme: negligible intake > 15 days (${d})`)
-      advancementNote = 'Start at a maximum of 5 kcal/kg/day; increase slowly to meet or exceed full needs by day 4–7 (NICE CG32).'
-    } else if (high) {
-      risk = 'High risk'
-      range = [0, 10]
-      advancementNote = 'Start at a maximum of 10 kcal/kg/day; increase slowly to meet or exceed full needs by day 4–7 (NICE CG32).'
-    } else if (d > 5) {
-      risk = 'At risk'
-      advancementNote = 'Little or no intake for more than 5 days: give no more than 50% of requirements for the first 2 days (NICE CG32).'
-    } else {
-      risk = 'Not at risk by these criteria'
-    }
-    if (input.weightLossMonths === 12 && (input.weightLossPct ?? 0) > 0)
-      warnings.push('NICE weight-loss criteria cover 3–6 months; the 12-month value was not scored.')
+  const items: [string, Severity3][] = [
+    [`BMI ${input.bmi ?? '—'}`, aspenBmiSeverity(input.bmi)],
+    [`Weight loss ${input.weightLossPct ?? '—'}% over ${input.weightLossMonths} mo`, aspenWeightLossSeverity(input.weightLossPct, input.weightLossMonths)],
+    [
+      'Energy intake',
+      worst(aspenIntakeDaysSeverity(input.daysLittleOrNoIntake), input.reducedIntake),
+    ],
+    [
+      'Pre-feeding K / Phos / Mg',
+      input.electrolytes === 'significantlyLow' ? 'significant' : input.electrolytes === 'mildlyLow' ? 'moderate' : 'none',
+    ],
+    ['Loss of subcutaneous fat', input.fatLoss],
+    ['Loss of muscle mass', input.muscleLoss],
+    ['Higher-risk comorbidities', input.comorbidity],
+  ]
+  const sig = items.filter(([, s]) => s === 'significant')
+  const mod = items.filter(([, s]) => s === 'moderate')
+  for (const [label, s] of items) if (s !== 'none') criteria.push(`${label}: ${s}`)
+  if (sig.length >= 1) risk = 'Significant risk'
+  else if (mod.length >= 2) risk = 'Moderate risk'
+  else risk = 'Not at risk by these criteria'
+  if (risk !== 'Not at risk by these criteria') {
+    range = [10, 20]
+    advancementNote = 'Advance by about 33% of goal every 1–2 days as tolerated (ASPEN 2020).'
   }
+  if (input.weightLossMonths === 12 && (input.weightLossPct ?? 0) > 0)
+    warnings.push('ASPEN weight-loss criteria cover 1, 3 and 6 months; the 12-month value was not scored.')
+  if (risk === 'Not at risk by these criteria' && mod.length === 1)
+    warnings.push('One moderate criterion was found; ASPEN moderate risk needs two.')
 
   const atRisk = risk !== 'Not at risk by these criteria'
   let startKcalPerKg: number | null = null
@@ -826,14 +775,12 @@ export function calcRefeeding(input: RefeedingInput): CalcResult<RefeedingResult
     const chosen = input.startKcalPerKg
     if (chosen != null && isPositive(chosen)) {
       startKcalPerKg = Math.min(Math.max(chosen, range[0]), range[1])
-      if (startKcalPerKg !== chosen) warnings.push(`Day-1 kcal/kg was limited to the ${input.standard} range (${range[0]}–${range[1]}).`)
+      if (startKcalPerKg !== chosen) warnings.push(`Day-1 kcal/kg was limited to the ASPEN range (${range[0]}–${range[1]}).`)
     } else {
       // Conservative default: lowest non-zero end of the range.
       startKcalPerKg = range[0] > 0 ? range[0] : range[1]
     }
     startKcal = Math.round(w * startKcalPerKg)
-  } else if (risk === 'At risk' && isPositive(input.goalKcal)) {
-    startKcal = Math.round(input.goalKcal * 0.5)
   }
 
   // Advancement plan
@@ -843,7 +790,7 @@ export function calcRefeeding(input: RefeedingInput): CalcResult<RefeedingResult
     if (startKcal >= goal) {
       warnings.push('Day-1 kcal already meets the goal — check the goal value.')
       advancement.push({ label: 'Day 1', kcal: Math.round(goal) })
-    } else if (input.standard === 'ASPEN') {
+    } else {
       const inc = goal * 0.33
       let kcal = startKcal
       let i = 1
@@ -853,15 +800,6 @@ export function calcRefeeding(input: RefeedingInput): CalcResult<RefeedingResult
         advancement.push({ label: `Step ${i} (after 1–2 days)`, kcal: Math.round(kcal) })
         i++
       }
-    } else if (risk === 'At risk') {
-      advancement.push({ label: 'Days 1–2 (≤50%)', kcal: startKcal }, { label: 'Day 3 onward', kcal: Math.round(goal) })
-    } else {
-      // NICE: reach full needs by day 4–7 → linear plan reaching goal on day 5 (middle of the window).
-      const days = 5
-      for (let day = 1; day <= days; day++) {
-        const kcal = startKcal + ((goal - startKcal) * (day - 1)) / (days - 1)
-        advancement.push({ label: `Day ${day}`, kcal: Math.round(kcal) })
-      }
     }
   }
 
@@ -869,7 +807,6 @@ export function calcRefeeding(input: RefeedingInput): CalcResult<RefeedingResult
     ok: true,
     warnings,
     value: {
-      standard: input.standard,
       risk,
       atRisk,
       criteriaMet: criteria,
@@ -878,11 +815,8 @@ export function calcRefeeding(input: RefeedingInput): CalcResult<RefeedingResult
       startKcal,
       advancement,
       advancementNote,
-      monitoring: atRisk ? (input.standard === 'ASPEN' ? ASPEN_MONITORING : NICE_MONITORING) : [],
-      source:
-        input.standard === 'ASPEN'
-          ? 'da Silva JSV et al. ASPEN Consensus Recommendations for Refeeding Syndrome. Nutr Clin Pract. 2020;35(2):178-195.'
-          : 'NICE CG32: Nutrition support for adults (2006, updated 2017).',
+      monitoring: atRisk ? ASPEN_MONITORING : [],
+      source: 'da Silva JSV et al. ASPEN Consensus Recommendations for Refeeding Syndrome. Nutr Clin Pract. 2020;35(2):178-195.',
     },
   }
 }

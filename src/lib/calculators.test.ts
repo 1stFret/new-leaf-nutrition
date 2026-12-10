@@ -271,7 +271,6 @@ describe('calcTitration', () => {
 // ---------------------------------------------------------------------------
 describe('calcRefeeding', () => {
   const base: RefeedingInput = {
-    standard: 'ASPEN',
     weightKg: 50,
     bmi: 20,
     weightLossPct: 0,
@@ -279,7 +278,6 @@ describe('calcRefeeding', () => {
     daysLittleOrNoIntake: 0,
     reducedIntake: 'none',
     electrolytes: 'normal',
-    alcoholOrDrugs: false,
     fatLoss: 'none',
     muscleLoss: 'none',
     comorbidity: 'none',
@@ -334,59 +332,6 @@ describe('calcRefeeding', () => {
       const r = calcRefeeding({ ...base, bmi: 15, startKcalPerKg: 25 })
       expect(r.ok && r.value.startKcalPerKg).toBe(20)
       expect(r.ok && r.warnings.some((w) => w.includes('limited'))).toBe(true)
-    })
-  })
-
-  describe('NICE CG32', () => {
-    const nice = { ...base, standard: 'NICE' as const }
-
-    it('one major criterion → high risk, max 10 kcal/kg', () => {
-      const v = ok(calcRefeeding({ ...nice, electrolytes: 'mildlyLow' }))
-      expect(v.risk).toBe('High risk')
-      expect(v.startRangeKcalPerKg).toEqual([0, 10])
-      expect(v.startKcal).toBe(500)
-    })
-
-    it('two minor criteria → high risk', () => {
-      const v = ok(calcRefeeding({ ...nice, bmi: 18, alcoholOrDrugs: true }))
-      expect(v.risk).toBe('High risk')
-    })
-
-    it('one minor criterion alone → not high risk', () => {
-      const v = ok(calcRefeeding({ ...nice, bmi: 18 }))
-      expect(v.risk).toBe('Not at risk by these criteria')
-    })
-
-    it('BMI < 14 → extremely high risk, max 5 kcal/kg', () => {
-      const v = ok(calcRefeeding({ ...nice, bmi: 13.5 }))
-      expect(v.risk).toBe('Extremely high risk')
-      expect(v.startKcalPerKg).toBe(5)
-      expect(v.startKcal).toBe(250)
-    })
-
-    it('negligible intake > 15 days → extremely high risk', () => {
-      const v = ok(calcRefeeding({ ...nice, daysLittleOrNoIntake: 16 }))
-      expect(v.risk).toBe('Extremely high risk')
-    })
-
-    it('> 5 days little intake alone → at risk, 50% for 2 days', () => {
-      const v = ok(calcRefeeding({ ...nice, daysLittleOrNoIntake: 6 }))
-      expect(v.risk).toBe('At risk')
-      expect(v.startKcal).toBe(750)
-      expect(v.advancement.map((d) => d.kcal)).toEqual([750, 1500])
-    })
-
-    it('high-risk plan reaches goal by day 5', () => {
-      const v = ok(calcRefeeding({ ...nice, bmi: 15 }))
-      expect(v.advancement).toHaveLength(5)
-      expect(v.advancement[0]!.kcal).toBe(500)
-      expect(v.advancement[4]!.kcal).toBe(1500)
-    })
-
-    it('ignores a 12-month weight-loss window with a warning', () => {
-      const r = calcRefeeding({ ...nice, weightLossPct: 20, weightLossMonths: 12 })
-      expect(r.ok && r.value.risk).toBe('Not at risk by these criteria')
-      expect(r.ok && r.warnings.length).toBeGreaterThan(0)
     })
   })
 

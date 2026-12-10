@@ -91,12 +91,6 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <Card title="Clinical standards">
-        <Field label="Default refeeding criteria" hint="ASPEN 2020 consensus or NICE CG32. You can switch inside the refeeding tool at any time.">
-          <Segmented label="Default refeeding criteria" value={settings.refeedingStandard} onChange={(v) => update({ refeedingStandard: v })} options={[{ value: 'ASPEN', label: 'ASPEN 2020' }, { value: 'NICE', label: 'NICE CG32' }]} />
-        </Field>
-      </Card>
-
       <Card title="Rounding">
         <div className="space-y-5">
           <Field label="Pump rate">

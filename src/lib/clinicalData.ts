@@ -219,7 +219,7 @@ export const DEFAULT_VENT_KCAL_PER_KG: Record<VentStatus, number> = {
 
 export const VENT_GUIDANCE: Record<VentStatus, string> = {
   spontaneous:
-    'General adult range 25–35 kcal/kg (NICE CG32). In ALS, intake ≥30 kcal/kg IBW has been associated with longer survival (PMC10663338).',
+    'General adult range 25–35 kcal/kg. In ALS, intake ≥30 kcal/kg IBW has been associated with longer survival (PMC10663338).',
   niv: 'NIV lowered resting energy expenditure by about 7% in ALS patients (Georges et al., BMC Pulm Med 2014). Start slightly below spontaneous needs and monitor weight.',
   trachVent:
     'Measured REE in ventilator-dependent ALS patients was about one-third below predictive equations (Siirala et al., Nutr Metab 2010). Start conservatively, monitor weight closely; indirect calorimetry strongly preferred.',

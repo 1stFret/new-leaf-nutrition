@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Card, Errors, Field, NumberField, Segmented, Select, Stat, Warnings, num } from '../components/ui'
-import { bmiFrom, calcRefeeding, percentWeightChange, type ElectrolyteStatus, type RefeedingStandard, type Severity3, type WeightLossMonths } from '../lib/calculators'
+import { bmiFrom, calcRefeeding, percentWeightChange, type ElectrolyteStatus, type Severity3, type WeightLossMonths } from '../lib/calculators'
 import { fmt, round } from '../lib/units'
-import { useSettings } from '../state/settings'
 import { HeightToggle, ToolShell, WeightToggle, useHeight, useWeight } from './shared'
 
 const SEV3 = (labels: [string, string, string]): { value: Severity3; label: string }[] => [
@@ -13,16 +12,11 @@ const SEV3 = (labels: [string, string, string]): { value: Severity3; label: stri
 
 const RISK_TONE: Record<string, string> = {
   'Not at risk by these criteria': 'bg-sage-50 text-sage-800 border-sage-200',
-  'At risk': 'bg-amber-soft text-amber-ink border-amber-ink/20',
   'Moderate risk': 'bg-amber-soft text-amber-ink border-amber-ink/20',
-  'High risk': 'bg-rose-soft text-rose-ink border-rose-ink/20',
   'Significant risk': 'bg-rose-soft text-rose-ink border-rose-ink/20',
-  'Extremely high risk': 'bg-rose-soft text-rose-ink border-rose-ink/30',
 }
 
 export default function RefeedingTool() {
-  const { settings } = useSettings()
-  const [standard, setStandard] = useState<RefeedingStandard>(settings.refeedingStandard)
   const weight = useWeight()
   const ubw = useWeight()
   const height = useHeight()
@@ -30,7 +24,6 @@ export default function RefeedingTool() {
   const [days, setDays] = useState('0')
   const [reduced, setReduced] = useState<Severity3>('none')
   const [lytes, setLytes] = useState<ElectrolyteStatus>('normal')
-  const [alcohol, setAlcohol] = useState(false)
   const [fat, setFat] = useState<Severity3>('none')
   const [muscle, setMuscle] = useState<Severity3>('none')
   const [comorb, setComorb] = useState<Severity3>('none')
@@ -42,7 +35,6 @@ export default function RefeedingTool() {
     ubw.setUnit(u)
   }
   const reset = () => {
-    setStandard(settings.refeedingStandard)
     weight.reset()
     ubw.reset()
     height.reset()
@@ -50,7 +42,6 @@ export default function RefeedingTool() {
     setDays('0')
     setReduced('none')
     setLytes('normal')
-    setAlcohol(false)
     setFat('none')
     setMuscle('none')
     setComorb('none')
@@ -64,7 +55,6 @@ export default function RefeedingTool() {
   const ready = weight.kg != null
   const result = ready
     ? calcRefeeding({
-        standard,
         weightKg: weight.kg!,
         bmi,
         weightLossPct: wl,
@@ -72,7 +62,6 @@ export default function RefeedingTool() {
         daysLittleOrNoIntake: num(days) ?? 0,
         reducedIntake: reduced,
         electrolytes: lytes,
-        alcoholOrDrugs: alcohol,
         fatLoss: fat,
         muscleLoss: muscle,
         comorbidity: comorb,
@@ -84,11 +73,10 @@ export default function RefeedingTool() {
 
   const summary = v
     ? [
-        `Refeeding Risk (${v.standard === 'ASPEN' ? 'ASPEN 2020' : 'NICE CG32'})`,
+        'Refeeding Risk (ASPEN 2020)',
         `Risk: ${v.risk}`,
         ...(v.criteriaMet.length ? ['Criteria met:', ...v.criteriaMet.map((c) => `  • ${c}`)] : []),
         v.startKcal != null && v.startKcalPerKg != null ? `Day-1 energy: ${fmt(v.startKcal)} kcal (${fmt(v.startKcalPerKg, 1)} kcal/kg × ${fmt(weight.kg!, 1)} kg)` : null,
-        v.startKcal != null && v.startKcalPerKg == null ? `Days 1–2 energy: ${fmt(v.startKcal)} kcal (≤50% of goal)` : null,
         ...(v.advancement.length ? ['Advancement:', ...v.advancement.map((d) => `  ${d.label}: ${fmt(d.kcal)} kcal`)] : []),
         v.advancementNote,
         `Source: ${v.source}`,
@@ -102,13 +90,7 @@ export default function RefeedingTool() {
       toolId="refeeding"
       onReset={reset}
       summary={summary}
-      headerExtra={
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[15px] font-bold text-ink">Criteria:</span>
-          <Segmented label="Refeeding standard" value={standard} onChange={setStandard} options={[{ value: 'ASPEN', label: 'ASPEN 2020' }, { value: 'NICE', label: 'NICE CG32' }]} />
-          <span className="text-sm text-ink-faint">Default set in Settings</span>
-        </div>
-      }
+      headerExtra={<span className="text-[15px] font-bold text-ink">Criteria: ASPEN 2020 consensus</span>}
       inputs={
         <>
           <Card title="Anthropometrics">
@@ -143,18 +125,16 @@ export default function RefeedingTool() {
           <Card title="Intake & labs">
             <div className="space-y-5">
               <NumberField label="Little or no intake" value={days} onChange={setDays} unit="days" step={1} />
-              {standard === 'ASPEN' && (
-                <Select
-                  label="Reduced (partial) intake"
-                  value={reduced}
-                  onChange={setReduced}
-                  options={[
-                    { value: 'none', label: 'Not reduced / not applicable' },
-                    { value: 'moderate', label: 'Moderate: <75% of needs >7 days (acute) or >1 month' },
-                    { value: 'significant', label: 'Significant: <50% of needs >5 days (acute) or ≥1 month' },
-                  ]}
-                />
-              )}
+              <Select
+                label="Reduced (partial) intake"
+                value={reduced}
+                onChange={setReduced}
+                options={[
+                  { value: 'none', label: 'Not reduced / not applicable' },
+                  { value: 'moderate', label: 'Moderate: <75% of needs >7 days (acute) or >1 month' },
+                  { value: 'significant', label: 'Significant: <50% of needs >5 days (acute) or ≥1 month' },
+                ]}
+              />
               <Select
                 label="Pre-feeding potassium / phosphorus / magnesium"
                 value={lytes}
@@ -165,28 +145,21 @@ export default function RefeedingTool() {
                   { value: 'significantlyLow', label: 'Moderately–significantly low, or needing multiple-dose repletion' },
                 ]}
               />
-              {standard === 'NICE' && (
-                <Field label="History of alcohol misuse or drugs (insulin, chemotherapy, antacids, diuretics)">
-                  <Segmented label="Alcohol or drug history" value={alcohol ? 'yes' : 'no'} onChange={(x) => setAlcohol(x === 'yes')} options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} />
-                </Field>
-              )}
             </div>
           </Card>
-          {standard === 'ASPEN' && (
-            <Card title="Physical findings & comorbidities">
-              <div className="space-y-5">
-                <Field label="Loss of subcutaneous fat">
-                  <Segmented label="Loss of subcutaneous fat" value={fat} onChange={setFat} options={SEV3(['None', 'Moderate', 'Severe'])} />
-                </Field>
-                <Field label="Loss of muscle mass">
-                  <Segmented label="Loss of muscle mass" value={muscle} onChange={setMuscle} options={SEV3(['None', 'Mild–moderate', 'Severe'])} />
-                </Field>
-                <Field label="Higher-risk comorbidities" hint="e.g. AIDS, chronic alcohol or drug use, dysphagia, eating disorders, malabsorption, cancer, post-bariatric surgery.">
-                  <Segmented label="Higher-risk comorbidities" value={comorb} onChange={setComorb} options={SEV3(['None', 'Moderate', 'Severe'])} />
-                </Field>
-              </div>
-            </Card>
-          )}
+          <Card title="Physical findings & comorbidities">
+            <div className="space-y-5">
+              <Field label="Loss of subcutaneous fat">
+                <Segmented label="Loss of subcutaneous fat" value={fat} onChange={setFat} options={SEV3(['None', 'Moderate', 'Severe'])} />
+              </Field>
+              <Field label="Loss of muscle mass">
+                <Segmented label="Loss of muscle mass" value={muscle} onChange={setMuscle} options={SEV3(['None', 'Mild–moderate', 'Severe'])} />
+              </Field>
+              <Field label="Higher-risk comorbidities" hint="e.g. AIDS, chronic alcohol or drug use, dysphagia, eating disorders, malabsorption, cancer, post-bariatric surgery.">
+                <Segmented label="Higher-risk comorbidities" value={comorb} onChange={setComorb} options={SEV3(['None', 'Moderate', 'Severe'])} />
+              </Field>
+            </div>
+          </Card>
           <Card title="Starting plan">
             <div className="space-y-5">
               <NumberField label="Full energy goal" optional value={goal} onChange={setGoal} unit="kcal" step={50} hint="Adds an advancement plan." />
@@ -199,7 +172,7 @@ export default function RefeedingTool() {
                   step={1}
                   min={range[0]}
                   max={range[1]}
-                  hint={`${standard === 'ASPEN' ? 'ASPEN range' : 'NICE maximum'}: ${range[0] > 0 ? `${range[0]}–` : 'up to '}${range[1]} kcal/kg. Defaults to the most conservative value.`}
+                  hint={`ASPEN range: ${range[0]}–${range[1]} kcal/kg. Defaults to the most conservative value.`}
                 />
               )}
             </div>
@@ -213,7 +186,7 @@ export default function RefeedingTool() {
           {v && result?.ok && (
             <div className="space-y-4">
               <div className={`rounded-xl border px-4 py-3 ${RISK_TONE[v.risk]}`}>
-                <div className="text-sm font-bold opacity-80">{v.standard === 'ASPEN' ? 'ASPEN 2020' : 'NICE CG32'}</div>
+                <div className="text-sm font-bold opacity-80">ASPEN 2020</div>
                 <div className="font-display text-[26px] font-semibold leading-tight">{v.risk}</div>
               </div>
               {v.criteriaMet.length > 0 && (
@@ -229,10 +202,10 @@ export default function RefeedingTool() {
               {v.startKcal != null && (
                 <Stat
                   emphasis
-                  label={v.startKcalPerKg != null ? 'Day-1 energy' : 'Days 1–2 energy (≤50%)'}
+                  label="Day-1 energy"
                   value={fmt(v.startKcal)}
                   unit="kcal"
-                  sub={v.startKcalPerKg != null ? `${fmt(v.startKcalPerKg, 1)} kcal/kg × ${fmt(weight.kg!, 1)} kg` : 'Half of the full energy goal'}
+                  sub={v.startKcalPerKg != null ? `${fmt(v.startKcalPerKg, 1)} kcal/kg × ${fmt(weight.kg!, 1)} kg` : undefined}
                 />
               )}
               {v.advancementNote && <p className="text-[15px] text-ink">{v.advancementNote}</p>}
