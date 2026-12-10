@@ -42,7 +42,14 @@ export default function Dashboard() {
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <ComingSoonTile icon={<GraduationCap size={22} />} title="CPEU progress" text="Track your credits toward 75 CPEUs per 5-year cycle, including the ethics or health equity requirement." />
+        <Link to="/ceu" className="rounded-2xl border border-wood-100 bg-paper p-5 hover:border-sage-300">
+          <div className="flex items-center gap-2 text-sage-700">
+            <GraduationCap size={22} />
+          </div>
+          <h3 className="mt-3 text-lg font-semibold">CEU log</h3>
+          <p className="mt-1 text-[15px] text-ink-soft">See your hours toward your 5-year cycle, including the ethics or health equity requirement, and add new CEUs.</p>
+          <span className="mt-3 inline-block font-bold text-sage-700">Open →</span>
+        </Link>
         <ComingSoonTile icon={<BookOpen size={22} />} title="Latest news" text="FDA food and formula recalls and new clinical nutrition research from PubMed." />
       </section>
     </div>

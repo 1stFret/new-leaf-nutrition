@@ -27,4 +27,5 @@ These rules apply to every session (human or AI) working in this repo.
 - Auth uses emailed one-time codes only (no tokens in URLs). Public sign-up stays OFF; accounts are created by an admin in Supabase.
 - Every route except `/signin` and `/request-access` requires a signed-in session.
 - The access-request form stores only an applicant's name, email and type (no patient information, no free-text box). Only admins can read requests; delete them when handled. Accounts are still created by hand in Supabase.
+- CEU data (cycle dates, entry titles, providers, dates, hours) is the member's own professional record, not patient data, so dates are allowed there and only there. It is stored in Supabase under row-level security so each member sees only their own rows. There are no admin rules on it by design. Titles and providers must never contain patient information, and the CEU screens must keep saying so.
 - Never put a Supabase service_role key or any secret in frontend code.
